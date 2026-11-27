@@ -1,9 +1,7 @@
 from mapping.mapping import load_map
 from path_planning.path_planner import plan_path
-from drone_control.path_command import navigation
-#===============================================#
-# import tracking
-#===============================================#
+from drone_control.path_command import generate_commands, generate_instructions, plot_path, transform
+from object_tracking.tracking_flight import fly_and_track
 
 def main():
 
@@ -16,16 +14,16 @@ def main():
     occupancy_grid, start, destination = load_map(map_path)
     # plan path
     path = plan_path(occupancy_grid, start, destination, cell_size)
-    # send commands to drone
-    navigation(cell_size, starting_angle, speed, occupancy_grid, path)
-    # sending commands from takeoff to end point (without landing command)
-    
-    # video streaming and tracking
-    #=====================================#
-
-    # Ganbat #
-
-    #=====================================#
+    if not path:
+        print("No route found.")
+        return
+    flight_path = transform(occupancy_grid, path)
+    route = generate_instructions(flight_path, cell_size, starting_angle)
+    commands = generate_commands(route, speed)
+    print("\n".join(["Planned flight commands", "takeoff", *commands, "land"]))
+    plot_path(occupancy_grid, flight_path)
+    if input("Start sending commands (y/n) : ").strip().lower() == "y":
+        fly_and_track(commands, duration=None, headless=False)
 
 if __name__ == "__main__":
     main()
