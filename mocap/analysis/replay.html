@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tello flight reconstruction</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1017;--card:#141d2a;--line:#29384a;--ink:#edf4fe;--muted:#aebed2;--cyan:#5de4fa;--gold:#ffca75}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,sans-serif}
+main{max-width:1550px;padding:clamp(14px,3vw,38px);margin:auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}
+h1{font-size:clamp(25px,4vw,40px);letter-spacing:-.045em;margin:0}
+h2,p{margin:0}h2{font-size:1rem}
+a{color:var(--cyan)}
+.workspace{display:grid;grid-template-columns:minmax(0,2.15fr) minmax(290px,1fr);gap:14px}
+.card{border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
+.scene{display:flex;flex-direction:column}
+.scene-head,.feed-head{display:flex;justify-content:space-between;align-items:center;padding:12px 15px;gap:12px}
+.scene-head,.view-actions{flex-wrap:wrap}
+.view-actions{display:flex;align-items:center;gap:6px}
+.feeds{display:grid;gap:10px}
+canvas{display:block;width:100%}
+#scene{min-height:390px;flex:1;touch-action:none;cursor:grab;background:#0e1723}
+#scene:active{cursor:grabbing}
+.feed canvas{aspect-ratio:16/9;background:#080d13}
+.feed video{display:none}
+small,.caption{color:var(--muted)}
+.caption{font-size:13px;line-height:1.5}
+.legend{display:flex;gap:14px;flex-wrap:wrap;padding:12px 15px;border-top:1px solid var(--line)}
+.dot{display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:currentColor}
+.controls{display:flex;align-items:center;gap:12px;padding:12px;margin:14px 0}
+.controls input{min-width:55px;flex:1;accent-color:var(--cyan)}
+button,select{background:#213147;color:var(--ink);border:1px solid #405470;border-radius:7px;padding:7px 10px;font:inherit;cursor:pointer}
+output{min-width:7ch;font-variant-numeric:tabular-nums}
+#position{margin-left:auto;color:var(--muted);font-size:13px}
+footer{margin-top:15px;display:flex;gap:16px;flex-wrap:wrap}
+@media(max-width:800px){.workspace{grid-template-columns:1fr}.feeds{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}#position{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Tello flight reconstruction</h1><a href="trajectory.csv">Trajectory CSV</a></header>
+<div class="workspace">
+<section class="card scene" aria-label="Flight reconstruction">
+<div class="scene-head">
+<h2>Flight and planned route</h2>
+<div class="view-actions">
+<button id="map" aria-pressed="true">Hide map</button>
+<button id="obstacles" aria-pressed="false" title="Illustrative 2 m height">Raise obstacles</button>
+<button id="section" aria-pressed="false">Altitude section</button>
+<button id="video-map" aria-pressed="false">Project on videos</button>
+<button id="tiles" aria-pressed="true">Hide tiles</button>
+<button id="pan" aria-pressed="false">Pan</button>
+<button id="top">Top view</button>
+<button id="reset">Reset view</button>
+</div>
+</div>
+<canvas id="scene" tabindex="0" aria-label="Spatial plot. Drag or use arrow keys to orbit. Hold Shift to pan. Scroll to zoom."></canvas>
+<div class="legend caption">
+<span style="color:var(--cyan)"><i class="dot"></i>Reconstructed trajectory</span>
+<span style="color:var(--gold)"><i class="dot"></i>Planned route</span>
+<span style="color:#c1b4ff"><i class="dot"></i>Cameras</span>
+<span id="extra-tile-legend"><span style="color:#ffb565">Tiles 5–8</span> · <span style="color:#67eadb">Tiles 9–12</span></span>
+<span>Drag to orbit · Shift-drag to pan · Scroll to zoom</span>
+</div>
+</section>
+<aside class="feeds" id="feeds" aria-label="Synchronized camera videos"></aside>
+</div>
+<div class="controls card">
+<button id="play">Play</button><output id="time">0.00 s</output>
+<input id="seek" type="range" min="0" step=".01" value="0" aria-label="Flight time">
+<select id="speed" aria-label="Playback speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+<output id="position"></output>
+</div>
+<footer class="caption"><a href="trajectory.csv">Reconstructed trajectory</a><a href="planned.csv">Planned waypoints</a><a href="rmse.png">Route RMSE</a></footer>
+</main>
+<script src="flight-data.js"></script>
+<script src="replay.js"></script>
+</body>
+</html>
