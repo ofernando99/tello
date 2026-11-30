@@ -10,8 +10,9 @@ def main():
     speed = 20
 
     map_path = input("Enter map path : ")
-    # load map
-    occupancy_grid, start, destination = load_map(map_path)
+    margin_cm = input("Obstacle inflation margin in cm (Enter for none) : ")
+    # load map (inflated by margin_cm; empty means no inflation)
+    occupancy_grid, start, destination = load_map(map_path, margin_cm=margin_cm)
     # plan path
     path = plan_path(occupancy_grid, start, destination, cell_size)
     if not path:

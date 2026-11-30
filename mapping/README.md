@@ -28,9 +28,11 @@ from mapping.mapping import load_map
 occupancy_grid, start, destination = load_map("mapping/maps/example_high_res_maze.jpg")
 
 # Optional: grow obstacles by a safety margin in cm (use include_walls=False to skip arena edges)
-gmap = load_map("mapping/maps/example_arena.png", cell_cm=20)
-gmap = gmap.inflate(10, include_walls=False)
+gmap = load_map("mapping/maps/example_arena.png", cell_cm=20, margin_cm=10, include_walls=False)
 occupancy_grid, start, destination = gmap
+
+# margin_cm also accepts numeric text (e.g. straight from input()); "" means 0
+gmap = load_map("mapping/maps/example_arena.json", margin_cm="10")
 
 # Customize resolution or minimum grid dimensions for image maps
 gmap = load_map(
@@ -41,6 +43,15 @@ gmap = load_map(
     obstacle_ratio_threshold=0.35,     # Fraction of dark pixels required to mark a cell occupied
 )
 ```
+
+### Inflation options (`load_map` and `GridMap.from_array`)
+
+| Option | Default | Description |
+| :--- | :--- | :--- |
+| `margin_cm` | `0` | Grow obstacles by this many cm. `0` or empty text returns the raw map. Accepts a number or numeric text. Negative, non-numeric, `nan`/`inf`, `None` and `True` raise `ValueError`. |
+| `include_walls` | `True` | Also pad the arena border. Skipped automatically if the start or destination is near the border. |
+
+The result keeps the original grid in `.raw`. Other keyword arguments (such as `cell_cm`) go to the file loader. `from_array` takes the same two options for in-memory NumPy grids.
 
 ## Map Generator Options (`mapping/generate_map.py`)
 

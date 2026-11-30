@@ -42,15 +42,15 @@ from mapping.mapping import load_map
 occupancy_grid, start, destination = load_map("mapping/maps/example_arena.png")
 ```
 
-Optional: grow obstacles by 10 cm safety margin
+Optional: grow obstacles by a 10 cm safety margin with `margin_cm` (default `0` = no inflation):
 
 ```python
 from mapping.mapping import load_map
 
-gmap = load_map("mapping/maps/example_arena.png")
-gmap = gmap.inflate(10)  
-occupancy_grid, start, destination = gmap
+occupancy_grid, start, destination = load_map("mapping/maps/example_arena.png", margin_cm=10)
 ```
+
+`margin_cm` accepts a number or numeric text such as `"10"`. Empty text means `0`. Negative or non-numeric values raise a `ValueError`.
 
 ## Path Planning
 

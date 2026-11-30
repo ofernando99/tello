@@ -64,10 +64,14 @@ class GridMap:
         start: Cell,
         destination: Cell,
         cell_cm: float = 20,
+        margin_cm: float | str = 0.0,
+        include_walls: bool = True,
     ) -> "GridMap":
         """Construct a ``GridMap`` directly from a 2D NumPy array (or nested list),
-        ``start`` cell ``(row, col)``, and ``destination`` cell ``(row, col)``."""
-        return load_array(occupancy_grid, start, destination, cell_cm=cell_cm)
+        ``start`` cell ``(row, col)``, and ``destination`` cell ``(row, col)``.
+        A ``margin_cm`` above 0 inflates the obstacles (see ``inflate``)."""
+        gmap = load_array(occupancy_grid, start, destination, cell_cm=cell_cm)
+        return _with_margin(gmap, margin_cm, include_walls)
 
     def to_numpy_tuple(self):
         """Return ``(occupancy_grid, start, destination)`` where ``occupancy_grid``
@@ -190,18 +194,49 @@ class GridMap:
 # ---------------------------------------------------------------------- #
 # Loaders
 # ---------------------------------------------------------------------- #
-def load_map(path: str, **kwargs) -> GridMap:
-    """Dispatch map loading based on file extension (.json, .txt, .py, or image)."""
+def _parse_margin(margin_cm: float | str) -> float:
+    """Return ``margin_cm`` as a float. Numeric text is converted and empty text means 0.
+    Raise ``ValueError`` unless the result is a finite number of 0 or more."""
+    value = margin_cm
+    if isinstance(value, str):
+        try:
+            value = float(value) if value.strip() else 0.0
+        except ValueError:
+            pass  # left as text, so the check below reports the original input
+    is_number = isinstance(value, (int, float)) and not isinstance(value, bool)
+    if not is_number or not math.isfinite(value) or value < 0:
+        raise ValueError(
+            f"margin_cm must be a number of 0 or more (in cm), got {margin_cm!r}"
+        )
+    return float(value)
+
+
+def _with_margin(gmap: GridMap, margin_cm: float | str, include_walls: bool) -> GridMap:
+    """Return ``gmap`` inflated by ``margin_cm``, or unchanged if the margin is 0."""
+    margin = _parse_margin(margin_cm)
+    return gmap.inflate(margin, include_walls) if margin > 0 else gmap
+
+
+def _load_by_extension(path: str, **loader_kwargs) -> GridMap:
+    """Pick the loader for ``path`` from its file extension (.json, .txt, .py, or image)."""
     extension = os.path.splitext(path)[1].lower()
     if extension == ".json":
         return load_json(path)
     if extension == ".txt":
-        return load_ascii(path, **kwargs)
+        return load_ascii(path, **loader_kwargs)
     if extension == ".py":
-        return load_python(path, **kwargs)
+        return load_python(path, **loader_kwargs)
     if extension in (".png", ".jpg", ".jpeg", ".bmp"):
-        return load_image(path, **kwargs)
+        return load_image(path, **loader_kwargs)
     raise ValueError(f"Unsupported map format: {extension}")
+
+
+def load_map(
+    path: str, margin_cm: float | str = 0.0, include_walls: bool = True, **loader_kwargs
+) -> GridMap:
+    """Load a map of any supported type. A ``margin_cm`` above 0 inflates the
+    obstacles (see ``GridMap.inflate``); other keyword arguments go to the loader."""
+    return _with_margin(_load_by_extension(path, **loader_kwargs), margin_cm, include_walls)
 
 
 def load_array(
@@ -250,12 +285,12 @@ def load_python(path: str, cell_cm: float = 20) -> GridMap:
     )
 
 
-def load_ascii(path: str, cell_cm: float = 20, **coord_kwargs) -> GridMap:
+def load_ascii(path: str, cell_cm: float = 20) -> GridMap:
     """Load an occupancy grid from a hand-drawn ASCII text file."""
     with open(path) as file:
         source = file.read()
     if re.search(r"^\s*(?:x_min|obstacles_xy_cm|drone_start)\s*=", source, re.MULTILINE):
-        return load_coordinate_map(path, cell_cm=cell_cm, **coord_kwargs)
+        return load_coordinate_map(path, cell_cm=cell_cm)
 
     grid, start, destination = [], None, None
     raw_lines = [
@@ -282,7 +317,7 @@ def load_ascii(path: str, cell_cm: float = 20, **coord_kwargs) -> GridMap:
     return GridMap(grid, cell_cm, start, destination)
 
 
-def load_coordinate_map(path: str, cell_cm: float = 20, margin_cm: float = 0.0) -> GridMap:
+def load_coordinate_map(path: str, cell_cm: float = 20) -> GridMap:
     """Load a physical-coordinate text map.
 
     The format uses ``x_min``/``x_max``/``y_min``/``y_max``,
@@ -376,10 +411,7 @@ def load_coordinate_map(path: str, cell_cm: float = 20, margin_cm: float = 0.0) 
     if grid[destination_cell[0]][destination_cell[1]] == 1:
         raise ValueError(f"destination {destination_cell} lies inside an obstacle")
 
-    gmap = GridMap(grid, float(cell_cm), start_cell, destination_cell)
-    if margin_cm > 0:
-        gmap = gmap.inflate(margin_cm, include_walls=False)
-    return gmap
+    return GridMap(grid, float(cell_cm), start_cell, destination_cell)
 
 
 def init_grid(

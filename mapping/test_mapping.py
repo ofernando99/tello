@@ -103,6 +103,43 @@ def run_unit_checks() -> None:
         g_disc_json = load_map(tmp.name)
         assert np.array_equal(g_disc_json.occupancy_grid, arr)
 
+    # 7. margin_cm inflates at load time; 0 leaves the grid raw
+    obstacle_grid = np.zeros((7, 7), dtype=int)
+    obstacle_grid[3, 3] = 1
+    raw_map = GridMap.from_array(obstacle_grid, start=(3, 0), destination=(3, 6), cell_cm=20)
+    assert np.array_equal(raw_map.occupancy_grid, obstacle_grid)
+    padded = GridMap.from_array(
+        obstacle_grid, start=(3, 0), destination=(3, 6), cell_cm=20, margin_cm=20, include_walls=False
+    )
+    assert padded.occupancy_grid[3, 4] == 1 and padded.occupancy_grid[2, 3] == 1
+    assert padded.occupancy_grid[2, 2] == 0  # outside the Euclidean disk
+    assert np.array_equal(padded.raw, obstacle_grid)
+
+    with tempfile.NamedTemporaryFile("w", suffix=".json") as tmp:
+        json.dump({"occupancy_grid": obstacle_grid.tolist(), "start": [3, 0], "destination": [3, 6]}, tmp)
+        tmp.flush()
+        via_load_map = load_map(tmp.name, margin_cm=20, include_walls=False)
+        assert np.array_equal(via_load_map.occupancy_grid, padded.occupancy_grid)
+
+    # 8. invalid margins fail fast with a clear message
+    for bad_margin in (-5, "-5", "abc", "10cm", None, True, float("nan"), "inf"):
+        try:
+            GridMap.from_array(obstacle_grid, start=(3, 0), destination=(3, 6), margin_cm=bad_margin)
+        except ValueError as error:
+            assert "margin_cm" in str(error)
+        else:
+            raise AssertionError(f"margin_cm={bad_margin!r} should have been rejected")
+    assert GridMap.from_array(obstacle_grid, (3, 0), (3, 6), margin_cm=10).occupancy_grid.sum() > 1  # int is fine
+
+    # 9. numeric text is converted; empty text means no inflation
+    expected = GridMap.from_array(obstacle_grid, (3, 0), (3, 6), margin_cm=20).occupancy_grid
+    for text in ("20", " 20 ", "20.0"):
+        got = GridMap.from_array(obstacle_grid, (3, 0), (3, 6), margin_cm=text).occupancy_grid
+        assert np.array_equal(got, expected), text
+    for empty in ("", "   "):
+        got = GridMap.from_array(obstacle_grid, (3, 0), (3, 6), margin_cm=empty).occupancy_grid
+        assert np.array_equal(got, obstacle_grid), repr(empty)
+
     print("[PASS] All mapping input formats (low-res, high-res, min_grid_size clamping, and NumPy exports) verified.")
 
 
