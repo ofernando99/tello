@@ -122,20 +122,17 @@ class GridMap:
         )
 
     def _expand_obstacles(self, inflated_grid: list[list[int]], radius_cells: int) -> None:
-        """Expand each occupied cell in ``self.grid`` outward in a Euclidean disk
-        of radius ``radius_cells``, marking surrounding cells in ``inflated_grid``."""
-        radius_sq = radius_cells * radius_cells
+        """Expand each occupied cell in ``self.grid`` outward in a square of
+        half-width ``radius_cells``, marking surrounding cells in ``inflated_grid``.
+        A square (not a disk) keeps rectangular obstacles rectangular."""
         for row in range(self.rows):
             for col in range(self.cols):
                 if self.grid[row][col] != 1:
                     continue
-                for row_offset in range(-radius_cells, radius_cells + 1):
-                    for col_offset in range(-radius_cells, radius_cells + 1):
-                        if row_offset * row_offset + col_offset * col_offset <= radius_sq:
-                            neighbor_row = row + row_offset
-                            neighbor_col = col + col_offset
-                            if self.in_bounds((neighbor_row, neighbor_col)):
-                                inflated_grid[neighbor_row][neighbor_col] = 1
+                for neighbor_row in range(row - radius_cells, row + radius_cells + 1):
+                    for neighbor_col in range(col - radius_cells, col + radius_cells + 1):
+                        if self.in_bounds((neighbor_row, neighbor_col)):
+                            inflated_grid[neighbor_row][neighbor_col] = 1
 
     def _inflate_arena_walls(self, inflated_grid: list[list[int]], radius_cells: int) -> None:
         """Pad the outer boundary of the arena with a keep-out margin so the

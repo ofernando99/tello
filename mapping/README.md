@@ -51,7 +51,7 @@ gmap = load_map(
 | `margin_cm` | `0` | Grow obstacles by this many cm. `0` or empty text returns the raw map. Accepts a number or numeric text. Negative, non-numeric, `nan`/`inf`, `None` and `True` raise `ValueError`. |
 | `include_walls` | `True` | Also pad the arena border. Skipped automatically if the start or destination is near the border. |
 
-The result keeps the original grid in `.raw`. Other keyword arguments (such as `cell_cm`) go to the file loader. `from_array` takes the same two options for in-memory NumPy grids.
+Obstacles grow as a square, so rectangles stay rectangles (corners are not rounded). The result keeps the original grid in `.raw`. Other keyword arguments (such as `cell_cm`) go to the file loader. `from_array` takes the same two options for in-memory NumPy grids.
 
 ## Map Generator Options (`mapping/generate_map.py`)
 

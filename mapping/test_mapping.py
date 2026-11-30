@@ -112,7 +112,9 @@ def run_unit_checks() -> None:
         obstacle_grid, start=(3, 0), destination=(3, 6), cell_cm=20, margin_cm=20, include_walls=False
     )
     assert padded.occupancy_grid[3, 4] == 1 and padded.occupancy_grid[2, 3] == 1
-    assert padded.occupancy_grid[2, 2] == 0  # outside the Euclidean disk
+    assert padded.occupancy_grid[2, 2] == 1  # square growth keeps the corner (no rounding)
+    assert padded.occupancy_grid[1, 3] == 0  # but never beyond the margin
+    assert padded.occupancy_grid.sum() == 9  # a single cell grows into a 3x3 square
     assert np.array_equal(padded.raw, obstacle_grid)
 
     with tempfile.NamedTemporaryFile("w", suffix=".json") as tmp:
