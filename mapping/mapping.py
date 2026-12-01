@@ -286,7 +286,7 @@ def load_ascii(path: str, cell_cm: float = 20) -> GridMap:
     """Load an occupancy grid from a hand-drawn ASCII text file."""
     with open(path) as file:
         source = file.read()
-    if re.search(r"^\s*(?:x_min|obstacles_xy_cm|drone_start)\s*=", source, re.MULTILINE):
+    if re.search(r"^\s*[A-Za-z_]\w*\s*=", source, re.MULTILINE):  # grids never have 'name ='
         return load_coordinate_map(path, cell_cm=cell_cm)
 
     grid, start, destination = [], None, None
@@ -314,6 +314,92 @@ def load_ascii(path: str, cell_cm: float = 20) -> GridMap:
     return GridMap(grid, cell_cm, start, destination)
 
 
+# Layout files are hand-written, so fields are found by the words in their names
+# (x_start, start_x, drone_start, droneStart...) instead of by one exact spelling.
+_ASSIGNMENT = re.compile(r"(?<![\w.])([A-Za-z_]\w*)\s*=(?!=)")
+_START_WORDS = frozenset({"start", "begin"})
+_FINISH_WORDS = frozenset({"finish", "goal", "destination", "end", "target"})
+_AXIS_WORDS = frozenset({"x", "y"})
+
+
+def _parse_assignments(source: str) -> dict[str, object]:
+    """Return every ``name = value`` in ``source`` as ``{name: Python literal}``.
+
+    Handles '#' comments, several assignments on one line and values that span
+    lines. Raise ``ValueError`` for a non-literal value or a repeated name."""
+    uncommented = "\n".join(line.split("#", 1)[0] for line in source.splitlines())
+    matches = list(_ASSIGNMENT.finditer(uncommented))
+    values: dict[str, object] = {}
+    for match, following in zip(matches, matches[1:] + [None]):
+        name = match.group(1)
+        end = following.start() if following else len(uncommented)
+        rhs = uncommented[match.end():end].strip().rstrip(",").strip()
+        if name in values:
+            raise ValueError(f"'{name}' is set more than once")
+        try:
+            values[name] = ast.literal_eval(rhs)
+        except (SyntaxError, ValueError) as error:
+            raise ValueError(f"cannot read the value of '{name}': {rhs!r}") from error
+    return values
+
+
+def _name_words(name: str) -> frozenset[str]:
+    """Split a name into lower-case words: 'x_start' and 'startX' -> {'x', 'start'}."""
+    snake = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", name).lower()
+    return frozenset(word for word in snake.split("_") if word)
+
+
+def _only_match(values: dict[str, object], wanted, label: str):
+    """Return the value of the one name whose words satisfy ``wanted``, or None.
+    Raise ``ValueError`` if several names match, rather than guess."""
+    names = [name for name in values if wanted(_name_words(name))]
+    if len(names) > 1:
+        raise ValueError(f"several names could be the {label}: {', '.join(names)}")
+    return values[names[0]] if names else None
+
+
+def _find_bound(values: dict[str, object], axis: str, side: str) -> float:
+    """Return an arena bound such as x_min (also accepts min_x, xMin...)."""
+    bound = _only_match(values, lambda words: {axis, side} <= words, f"{axis}_{side}")
+    if bound is None:
+        raise ValueError(f"missing arena bound {axis}_{side}")
+    return float(bound)
+
+
+def _find_obstacles(values: dict[str, object]) -> list:
+    """Return the obstacle point list (any name with a word starting 'obstacle')."""
+    obstacles = _only_match(
+        values,
+        lambda words: any(word.startswith("obstacle") for word in words),
+        "obstacle list",
+    )
+    if obstacles is None:
+        return []
+    if not isinstance(obstacles, (list, tuple)):
+        raise ValueError("the obstacle list must be a list of (x, y) points")
+    return list(obstacles)
+
+
+def _find_point(values: dict[str, object], role_words: frozenset[str], role: str) -> tuple:
+    """Return the ``(x, y)`` point for ``role`` (start or finish).
+
+    Accepts one pair (``drone_start = (x, y)``) or separate values
+    (``x_start = 0`` and ``y_start = 0``), but not both."""
+    def has_role(words):
+        return bool(words & role_words)
+
+    pair = _only_match(values, lambda w: has_role(w) and not w & _AXIS_WORDS, f"{role} point")
+    x = _only_match(values, lambda w: has_role(w) and "x" in w, f"{role} x")
+    y = _only_match(values, lambda w: has_role(w) and "y" in w, f"{role} y")
+    if pair is not None and (x is not None or y is not None):
+        raise ValueError(f"{role} is given both as a pair and as separate x/y values")
+    if pair is not None:
+        return pair
+    if x is None or y is None:
+        raise ValueError(f"missing {role}: use '{role}_point = (x, y)' or 'x_{role}' and 'y_{role}'")
+    return (x, y)
+
+
 def load_coordinate_map(path: str, cell_cm: float = 20) -> GridMap:
     """Load a physical-coordinate text map.
 
@@ -324,48 +410,18 @@ def load_coordinate_map(path: str, cell_cm: float = 20) -> GridMap:
     """
     with open(path) as file:
         source = file.read()
+    try:
+        values = _parse_assignments(source)
+        x_min = _find_bound(values, "x", "min")
+        x_max = _find_bound(values, "x", "max")
+        y_min = _find_bound(values, "y", "min")
+        y_max = _find_bound(values, "y", "max")
+        obstacles = _find_obstacles(values)
+        start = _find_point(values, _START_WORDS, "start")
+        destination = _find_point(values, _FINISH_WORDS, "finish")
+    except ValueError as error:
+        raise ValueError(f"Coordinate map '{path}': {error}") from error
 
-    uncommented = "\n".join(line.split("#", 1)[0] for line in source.splitlines())
-    values = {}
-    for name in ("x_min", "x_max", "y_min", "y_max"):
-        bound = re.search(rf"\b{name}\s*=\s*(-?\d+(?:\.\d+)?)", uncommented)
-        if bound:
-            values[name] = float(bound.group(1))
-    for name in ("obstacles_xy_cm", "drone_start", "drone_finish", "start", "goal", "destination"):
-        match = re.search(
-            rf"^\s*{re.escape(name)}\s*=\s*(.+)$",
-            uncommented,
-            re.MULTILINE,
-        )
-        if not match:
-            continue
-        rhs = match.group(1).strip()
-        if name == "obstacles_xy_cm":
-            list_match = re.search(
-                rf"^\s*{re.escape(name)}\s*=\s*(\[[\s\S]*?\])",
-                uncommented,
-                re.MULTILINE,
-            )
-            if list_match:
-                rhs = list_match.group(1)
-        else:
-            rhs = rhs.rstrip(",").strip()
-        try:
-            values[name] = ast.literal_eval(rhs)
-        except (SyntaxError, ValueError):
-            continue
-
-    required_bounds = ("x_min", "x_max", "y_min", "y_max")
-    missing_bounds = [name for name in required_bounds if name not in values]
-    if missing_bounds:
-        raise ValueError(
-            f"Coordinate map '{path}' needs {', '.join(required_bounds)}"
-        )
-
-    x_min = float(values["x_min"])
-    x_max = float(values["x_max"])
-    y_min = float(values["y_min"])
-    y_max = float(values["y_max"])
     if x_max <= x_min or y_max <= y_min:
         raise ValueError(f"Coordinate map '{path}' has invalid arena bounds")
 
@@ -387,19 +443,9 @@ def load_coordinate_map(path: str, cell_cm: float = 20) -> GridMap:
         row = min(rows - 1, rows - 1 - physical_row)
         return row, col
 
-    obstacles = values.get("obstacles_xy_cm", [])
-    if not isinstance(obstacles, (list, tuple)):
-        raise ValueError(f"obstacles_xy_cm in '{path}' must be a list of (x, y) points")
     for point in obstacles:
         row, col = xy_to_cell(point)
         grid[row][col] = 1
-
-    start = values.get("drone_start") or values.get("start")
-    destination = values.get("drone_finish") or values.get("goal") or values.get("destination")
-    if start is None or destination is None:
-        raise ValueError(
-            f"Coordinate map '{path}' needs drone_start and drone_finish"
-        )
 
     start_cell = xy_to_cell(start)
     destination_cell = xy_to_cell(destination)

@@ -44,6 +44,12 @@ def run_unit_checks() -> None:
     assert g_coordinates.occupancy_grid[24, 27] == 1
     assert g_coordinates.occupancy_grid[14, 27] == 1
 
+    # Same format with differently named fields (x_start / y_start ...)
+    g_renamed = load_map("mapping/maps/project_2_test_layout.txt", cell_cm=20)
+    assert g_renamed.rows == 30 and g_renamed.cols == 55
+    assert g_renamed.start == (19, 10)
+    assert g_renamed.destination == (15, 37)
+
     # 3. Python .py NumPy grid loader check (low-res & high-res maze)
     occ, start, dest = load_map("mapping/maps/example_arena.py")
     assert occ.shape == (10, 12) and start == (0, 0) and dest == (9, 11)
