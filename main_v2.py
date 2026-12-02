@@ -20,8 +20,9 @@ def main():
     # sending commands from takeoff to end point (without landing command)
     
     # video streaming and tracking
-    tracking(tello)
-    tello.send_command("land")
+    if tello is not None:
+        tracking(tello)
+        tello.send_command("land")
 
 if __name__ == "__main__":
     main()
