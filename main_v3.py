@@ -1,9 +1,7 @@
 from mapping.mapping import load_map
 from path_planning.path_planner import plan_path
 from drone_control.path_command import navigation
-#===============================================#
-# import tracking
-#===============================================#
+from object_tracking.tracking import tracking
 
 def main():
 
@@ -17,15 +15,12 @@ def main():
     # plan path
     path = plan_path(occupancy_grid, start, destination, cell_size)
     # send commands to drone
-    navigation(cell_size, starting_angle, occupancy_grid, path)
+    tello = navigation(cell_size, starting_angle, occupancy_grid, path)
     # sending commands from takeoff to end point (without landing command)
     
     # video streaming and tracking
-    #=====================================#
-
-    # Ganbat #
-
-    #=====================================#
+    tracking(tello)
+    tello.send_command("land")
 
 if __name__ == "__main__":
     main()

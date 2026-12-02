@@ -204,13 +204,13 @@ def navigation(cell_size, starting_angle, occupancy_grid, path):
     plot_path(occupancy_grid, path)
 
     print("Connecting to Tello...")
-    # # Initialize Tello
-    # tello = Tello()
-    # start_time = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    # # Connection check, enter SDK mode
-    # tello.send_command("command")
-    # # battery level check
-    # tello.send_command("battery?")
+    # Initialize Tello
+    tello = Tello()
+    start_time = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+    # Connection check, enter SDK mode
+    tello.send_command("command")
+    # battery level check
+    tello.send_command("battery?")
 
     # Manual check before sending commands
     proceed = input("Start sending commands (y/n) : ")
@@ -233,6 +233,8 @@ def navigation(cell_size, starting_angle, occupancy_grid, path):
                 out.write(stat.return_stats())
 
         print(f"Log saved to {log_filename}")
+
+        return tello
 
     else:
 
