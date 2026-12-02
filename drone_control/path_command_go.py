@@ -53,11 +53,11 @@ def generate_commands(route, speed):
     return commands
 
 def transform(occupancy_grid, path):
-    trasform = []
+    transform = []
     rows = occupancy_grid.shape[0]
     for coordinate in path:
-        trasform.append((rows - 1 - coordinate[0], coordinate[1]))
-    return trasform
+        transform.append((rows - 1 - coordinate[0], coordinate[1]))
+    return transform
 
 def plot_path(occupancy_grid, path):
 
@@ -129,13 +129,13 @@ def navigation(cell_size, starting_angle, speed, occupancy_grid, path):
     plot_path(occupancy_grid, path)
 
     print("Connecting to Tello...")
-    # Initialize Tello
-    tello = Tello()
-    start_time = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    # Connection check, enter SDK mode
-    tello.send_command("command")
-    # battery level check
-    tello.send_command("battery?")
+    # # Initialize Tello
+    # tello = Tello()
+    # start_time = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+    # # Connection check, enter SDK mode
+    # tello.send_command("command")
+    # # battery level check
+    # tello.send_command("battery?")
 
     # Manual check before sending commands
     proceed = input("Start sending commands (y/n) : ")

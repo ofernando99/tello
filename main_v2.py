@@ -9,10 +9,10 @@ def main():
 
     starting_angle = 0
     cell_size = 20
-    speed = 20
 
     map_path = input("Enter map path : ")
     margin_cm = input("Obstacle inflation margin in cm (Enter for none) : ")
+    speed = input("Enter speed in cm/s (20-100) : ")
     # load map
     occupancy_grid, start, destination = load_map(map_path, margin_cm)
     # plan path
