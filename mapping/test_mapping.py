@@ -35,20 +35,29 @@ def run_unit_checks() -> None:
     assert g_txt.rows == 15 and g_txt.cols == 25
     assert g_txt.start == (12, 3) and g_txt.destination == (2, 19)
 
-    # Coordinate-based .txt map (bottom-left y axis)
+    # Coordinate-based .txt map (x -> rows, increasing upward; y -> columns)
     g_coordinates = load_map("mapping/maps/project_2_layout_test.txt", cell_cm=20)
-    assert g_coordinates.rows == 30 and g_coordinates.cols == 55
-    assert g_coordinates.start == (24, 20)
-    assert g_coordinates.destination == (19, 35)
-    assert g_coordinates.occupancy_grid[25, 27] == 0
-    assert g_coordinates.occupancy_grid[24, 27] == 1
-    assert g_coordinates.occupancy_grid[14, 27] == 1
+    assert g_coordinates.rows == 55 and g_coordinates.cols == 30
+    assert g_coordinates.start == (34, 5)
+    assert g_coordinates.destination == (19, 10)
+    assert g_coordinates.occupancy_grid[27, 4] == 0
+    assert g_coordinates.occupancy_grid[27, 5] == 1
+    assert g_coordinates.occupancy_grid[27, 15] == 1
 
     # Same format with differently named fields (x_start / y_start ...)
     g_renamed = load_map("mapping/maps/project_2_test_layout.txt", cell_cm=20)
-    assert g_renamed.rows == 30 and g_renamed.cols == 55
-    assert g_renamed.start == (19, 10)
-    assert g_renamed.destination == (15, 37)
+    assert g_renamed.rows == 55 and g_renamed.cols == 30
+    assert g_renamed.start == (44, 10)
+    assert g_renamed.destination == (17, 14)
+
+    # Points on the maximum edges stay in the last cell instead of wrapping round
+    with tempfile.TemporaryDirectory() as folder:
+        edge_path = os.path.join(folder, "edge.txt")
+        with open(edge_path, "w") as file:
+            file.write("x_min=0, x_max=100\ny_min=0, y_max=60\n"
+                       "drone_start = (0, 0)\ndrone_finish = (100, 60)\n")
+        g_edge = load_map(edge_path, cell_cm=20)
+    assert g_edge.start == (4, 0) and g_edge.destination == (0, 2)
 
     # 3. Python .py NumPy grid loader check (low-res & high-res maze)
     occ, start, dest = load_map("mapping/maps/example_arena.py")

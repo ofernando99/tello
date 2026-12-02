@@ -9,11 +9,14 @@ Supported inputs
 * ``.json``  geometric description measured off the drawing (recommended)
 * ``.txt``   hand-drawn ASCII grid  ('#' obstacle, '.' free, 'S' start, 'G' goal)
              or a project layout file (x_min/x_max/y_min/y_max, obstacles_xy_cm,
-             drone_start, drone_finish in world cm, y up) -> ``load_layout``
+             start and finish in world cm; x -> rows, increasing upward;
+             y -> columns, increasing rightward) -> ``load_coordinate_map``
 * ``.png/.jpg`` scanned drawing; dark pixels = obstacles (needs OpenCV)
 
-Map frame convention (same as an image / the drawing on paper):
+Image and JSON frame convention (same as the drawing on paper):
     x -> right (columns), y -> down (rows), origin = top-left corner.
+Layout files use their own axes (above). Every loader returns (row, col)
+cells with row 0 at the top.
 JSON files may set ``"origin": "bottom-left"`` and are converted.
 """
 from __future__ import annotations
@@ -405,8 +408,13 @@ def load_coordinate_map(path: str, cell_cm: float = 20) -> GridMap:
 
     The format uses ``x_min``/``x_max``/``y_min``/``y_max``,
     ``obstacles_xy_cm`` (a list of ``(x, y)`` points), ``drone_start``,
-    and ``drone_finish``. Coordinates use a bottom-left y axis: increasing y
-    is rendered upward, while GridMap continues to use row-zero-at-the-top.
+    and ``drone_finish``.
+
+    The occupancy grid maps the x axis to rows and the y axis to columns.
+    Rows run bottom to top: ``x_min`` is the bottom row (the last row index)
+    and ``x_max`` is the top row (row 0), so increasing x is rendered upward.
+    Columns run left to right: column 0 is at ``y_min``. Start and finish are
+    returned to GridMap as ``(row, column)`` cells.
     """
     with open(path) as file:
         source = file.read()
@@ -425,11 +433,13 @@ def load_coordinate_map(path: str, cell_cm: float = 20) -> GridMap:
     if x_max <= x_min or y_max <= y_min:
         raise ValueError(f"Coordinate map '{path}' has invalid arena bounds")
 
-    cols = int(math.ceil((x_max - x_min) / cell_cm))
-    rows = int(math.ceil((y_max - y_min) / cell_cm))
+    # x spans rows, y spans columns
+    rows = int(math.ceil((x_max - x_min) / cell_cm))
+    cols = int(math.ceil((y_max - y_min) / cell_cm))
     grid = [[0] * cols for _ in range(rows)]
 
     def xy_to_cell(point) -> Cell:
+        """Convert an (x, y) point in cm to a (row, column) grid cell."""
         if not isinstance(point, (list, tuple)) or len(point) != 2:
             raise ValueError(f"Invalid coordinate point {point!r} in '{path}'")
         x_cm, y_cm = float(point[0]), float(point[1])
@@ -438,21 +448,24 @@ def load_coordinate_map(path: str, cell_cm: float = 20) -> GridMap:
                 f"Point ({x_cm}, {y_cm}) is outside arena bounds "
                 f"[{x_min}, {x_max}] x [{y_min}, {y_max}]"
             )
-        col = min(cols - 1, int(math.floor((x_cm - x_min) / cell_cm)))
-        physical_row = int(math.floor((y_cm - y_min) / cell_cm))
-        row = min(rows - 1, rows - 1 - physical_row)
+        # Rows bottom to top: x_min lands in the last row, x_max in row 0.
+        physical_row = min(rows - 1, int(math.floor((x_cm - x_min) / cell_cm)))
+        row = rows - 1 - physical_row
+        col = min(cols - 1, int(math.floor((y_cm - y_min) / cell_cm)))
         return row, col
 
     for point in obstacles:
         row, col = xy_to_cell(point)
         grid[row][col] = 1
 
-    start_cell = xy_to_cell(start)
-    destination_cell = xy_to_cell(destination)
+    start_cell = xy_to_cell(start)              # (row, column)
+    destination_cell = xy_to_cell(destination)  # (row, column)
     if grid[start_cell[0]][start_cell[1]] == 1:
-        raise ValueError(f"start {start_cell} lies inside an obstacle")
+        raise ValueError(f"start (row, col) {start_cell} lies inside an obstacle")
     if grid[destination_cell[0]][destination_cell[1]] == 1:
-        raise ValueError(f"destination {destination_cell} lies inside an obstacle")
+        raise ValueError(
+            f"destination (row, col) {destination_cell} lies inside an obstacle"
+        )
 
     return GridMap(grid, float(cell_cm), start_cell, destination_cell)
 
