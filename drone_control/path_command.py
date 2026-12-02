@@ -16,6 +16,7 @@ def generate_instructions(path, cell_size, starting_angle):
 
     instructions = []
     heading = starting_angle + 90
+    initial_heading = heading
 
     for i in range(len(path) - 1):
 
@@ -59,6 +60,13 @@ def generate_instructions(path, cell_size, starting_angle):
         
         instructions.append({"distance": distance, "angle": turn, "direction": direction})
 
+    if abs(initial_heading - heading) <= 180 and abs(initial_heading - heading) != 0:
+        turn = initial_heading - heading
+        instructions.append({"distance": 0, "angle": turn, "direction": "s"})
+    elif abs(initial_heading - heading) > 180 and abs(initial_heading - heading) != 0:
+        turn = heading - initial_heading
+        instructions.append({"distance": 0, "angle": turn, "direction": "s"})
+
     return instructions
 
 def generate_commands(route):
@@ -71,7 +79,17 @@ def generate_commands(route):
         distance = segment["distance"]
         direction = segment["direction"]
 
-        if direction == "f":
+        if direction == "s":
+            if angle < 0:
+                command = "cw " + str(abs(angle))
+                command = command.strip()
+                commands.append(command)
+
+            elif angle > 0:
+                command = "ccw " + str(abs(angle))
+                commands.append(command)
+
+        elif direction == "f":
             if angle < 0:
                 command = "cw " + str(abs(angle))
                 command = command.strip()
