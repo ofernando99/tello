@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 from mapping.mapping import load_map
-from path_planning.path_planner_xy import plan_path
+from path_planning.path_planner import plan_path
 from DroneBlocksTelloSimulator.DroneBlocksSimulatorContextManager import DroneBlocksSimulatorContextManager
 
 def generate_instructions(path, cell_size, starting_angle):
