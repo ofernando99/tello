@@ -44,7 +44,7 @@ import numpy as np  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from drone_control.path_command import (  # noqa: E402
+from drone_control.path_command_go import (  # noqa: E402
     generate_commands,
     generate_instructions,
     transform,

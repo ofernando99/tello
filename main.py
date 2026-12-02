@@ -1,6 +1,6 @@
 from mapping.mapping import load_map
 from path_planning.path_planner import plan_path
-from drone_control.path_command import generate_commands, generate_instructions, plot_path, transform
+from drone_control.path_command_go import generate_commands, generate_instructions, plot_path, transform
 from object_tracking.tracking_flight import fly_and_track
 
 def main():
