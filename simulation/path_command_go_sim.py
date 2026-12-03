@@ -1,7 +1,9 @@
+"""
+Author: Oshanda Fernando
+"""
+
 import time
-import math
 import threading
-import matplotlib.pyplot as plt
 
 import sys
 from pathlib import Path
