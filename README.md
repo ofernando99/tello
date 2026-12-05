@@ -6,7 +6,7 @@ From 2D arena maps to Tello flight commands and live visual target tracking.
 - **Jessie W** (Occupancy Grid Mapping, Benchmarks)
 - **Anna Zarubina** (Path Planning, Algorithms)
 - **Oshanda Fernando** (Drone Control, Navigation)
-- **Ganbat Selenge** (Object Tracking)
+- **Ganbat Selenge** (Object Tracking, Mocap)
 
 ## Project Structure
 
@@ -21,6 +21,7 @@ tello/
 ├── object_tracking/         # Checkerboard detector and live/recorded tracking scripts
 ├── simulation/              # DroneBlocks and SDK flight simulation scripts
 ├── benchmarks/              # Benchmark runner (run_benchmarks.py) and summary report
+└── mocap/                   # Motion capture videos and 3D trajectory analysis
 ```
 
 ## Installation
@@ -66,13 +67,13 @@ Additional planners (`dijkstra`, `greedy_best_first`, `theta_star`, `rrt_grid`, 
 
 ## Drone Control & Navigation
 
-Converts planned waypoints into Tello SDK `go x y 0 speed` commands (`drone_control/path_command.py`), previews the route, checks `battery?`, prompts for confirmation, and saves command logs under `log/`:
+Converts planned waypoints into Tello SDK commands (`cw`/`ccw`, `forward`/`left`/`right` in `drone_control/path_command.py`), previews the route, checks `battery?`, prompts for confirmation, and saves command logs under `log/`. Running `main.py` prompts for the map path and obstacle margin, executes the planned flight, runs `tracking(tello)` (`object_tracking/tracking.py`), and lands:
 
 ```bash
 python main.py
 ```
 
-Or call `navigation(cell_size, starting_angle, speed, occupancy_grid, waypoints)` directly from `drone_control.path_command`.
+Or call `navigation(cell_size, starting_angle, occupancy_grid, waypoints)` directly from `drone_control.path_command`.
 
 ## Checkerboard Tracking
 
@@ -105,7 +106,7 @@ python -m object_tracking.tracking_ground --seconds 60
 ### Controls
 Press `Esc` or `Q` to quit the preview (`x`, `y` or `target lost`), or pass `--headless` for terminal output.
 
-**Visuals:** [Pipeline](tracking_figures/pipeline.png) · [Annotated frames](tracking_figures/detections.png) · [Coordinate trace](tracking_figures/centre_trace.png)
+**Visuals:** [Pipeline](object_tracking/tracking_figures/pipeline.png) · [Annotated frames](object_tracking/tracking_figures/detections.png) · [Coordinate trace](object_tracking/tracking_figures/centre_trace.png)
 
 ## Benchmarks
 
@@ -119,4 +120,8 @@ python benchmarks/run_benchmarks.py mapping/maps/example_arena.png # Selected ma
 ```
 
 Results are saved to [`benchmarks/BENCHMARK_SUMMARY.md`](benchmarks/BENCHMARK_SUMMARY.md).
+
+## Mocap Analysis
+
+Trajectory reconstruction, RMSE evaluation, and 3D replay tools are documented in [`mocap/analysis/README.md`](mocap/analysis/README.md).
 
